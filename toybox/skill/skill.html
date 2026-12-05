@@ -103,6 +103,11 @@
   .legend span.r{display:inline-flex;align-items:center;gap:4px}
   .note{color:var(--sub);font-size:.8rem;margin:0 0 6px}
   .none{padding:18px;color:var(--sub)}
+  [hidden]{display:none!important}
+  .empty{text-align:center;padding:34px 12px 30px}
+  .empty .big{font-size:1.1rem;font-weight:700;margin:0 0 6px;
+    background:linear-gradient(90deg,var(--cyan),var(--mag));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .empty p{margin:0;color:var(--sub);font-size:.9rem}
 </style>
 </head>
 <body>
@@ -122,25 +127,22 @@
         </div>
       </div>
       <label class="field">目標スキル
-        <input type="number" id="target" step="0.01" min="0" value="120">
+        <input type="number" id="target" step="0.01" min="0" placeholder="例: 120">
       </label>
       <label class="field">最大レベル
         <input type="number" id="maxlv" step="0.01" min="1" max="9.99" value="9.99">
-      </label>
-      <label class="field">0.01刻みが現れるレベル
-        <input type="number" id="thr" step="0.05" min="1" max="10" value="9.50">
       </label>
     </div>
     <div class="presets" id="presets" role="group" aria-label="ネームカラー"></div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="sumpanel" hidden>
     <div id="summary"></div>
   </section>
 
   <section class="panel">
     <div id="out"></div>
-    <div class="legend">
+    <div class="legend" id="legend" hidden>
       <span>低い</span><i class="bar"></i><span>高い（必要達成率）</span>
       <span class="r"><i class="rk rk-SS">SS</i>95%〜</span>
       <span class="r"><i class="rk rk-S">S</i>80%〜</span>
@@ -156,7 +158,7 @@
   </p>
   <p class="note">
     譜面レベルは基本 0.05 刻みですが、9.5x 以降では 9.51・9.76・9.92・9.97・9.99 などの 0.01 刻みの値が存在します。
-    9.50 未満で 0.01 刻みの譜面は確認できていません。「0.01刻みが現れるレベル」で変更できます。
+    9.50 未満で 0.01 刻みの譜面は確認できていないため、9.50 以上のセルだけ展開できるようにしています。
   </p>
 </main>
 
@@ -181,7 +183,25 @@ const PRESETS = [
   { name: "虹",       total: 8500, bg: "linear-gradient(90deg,#ef4444,#f59e0b,#facc15,#22c55e,#38bdf8,#8b5cf6)" },
 ];
 const SONGS = 50; // HOT 25 + OTHER 25
+const FINE_FROM = 950; // 0.01刻みの譜面が現れるレベル (9.50)
 const $ = id => document.getElementById(id);
+const STORE_KEY = "gitadora-skill-calc:v1";
+function save(){
+  try{
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      mode, target: $("target").value, maxlv: $("maxlv").value
+    }));
+  }catch(e){ /* 保存できない環境では何もしない */ }
+}
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (!d) return;
+    if (d.mode === "avg" || d.mode === "total") mode = d.mode;
+    if (typeof d.target === "string") $("target").value = d.target;
+    if (typeof d.maxlv === "string" && d.maxlv) $("maxlv").value = d.maxlv;
+  }catch(e){ /* 壊れた保存値は無視 */ }
+}
 let mode = "avg";
 let openBlock = null;   // 開いている 0.50 ブロックの開始レベル(×100)
 let openFine = null;    // 開いている 0.05 セルのレベル(×100)
@@ -219,10 +239,19 @@ function color(A, lo, hi){
 function render(){
   const out = $("out"), sum = $("summary");
   const tgt = perSongTarget();
-  if (tgt === null){ sum.textContent = ""; out.innerHTML = '<div class="none">目標スキルを入力してください。</div>'; return; }
+  save();
+  const empty = tgt === null;
+  $("sumpanel").hidden = empty;
+  $("legend").hidden = empty;
+  if (empty){
+    sum.textContent = "";
+    out.innerHTML = '<div class="empty"><p class="big">目標を選んでください</p>'
+      + '<p>上のネームカラーを選ぶか、目標スキルを入力すると、必要な達成率が表示されます。</p></div>';
+    return;
+  }
 
   const Th = Math.round(tgt * 100);
-  const fineL = Math.round(parseFloat($("thr").value || "9.5") * 100);
+  const fineL = FINE_FROM;
   const maxL = Math.min(999, Math.round(parseFloat($("maxlv").value || "9.99") * 100));
   const minL = Math.max(100, Math.ceil(Th / 20));
 
@@ -351,7 +380,8 @@ function renderPresets(){
     b.setAttribute("aria-pressed", String(cur !== null && Math.abs(cur - p.total) < 0.005));
     b.innerHTML = `<span class="dot" style="background:${p.bg}"></span>${p.name}<small>${p.total}</small>`;
     b.onclick = () => {
-      $("target").value = mode === "avg" ? +(p.total / SONGS).toFixed(2) : p.total;
+      if (b.getAttribute("aria-pressed") === "true") $("target").value = "";   // もう一度押すと解除
+      else $("target").value = mode === "avg" ? +(p.total / SONGS).toFixed(2) : p.total;
       openBlock = null; openFine = null;
       renderPresets(); render();
     };
@@ -370,11 +400,13 @@ function switchMode(next){
 }
 $("m-avg").onclick = () => switchMode("avg");
 $("m-total").onclick = () => switchMode("total");
-["target","maxlv","thr"].forEach(id => $(id).addEventListener("input", () => {
+["target","maxlv"].forEach(id => $(id).addEventListener("input", () => {
   if (id === "target"){ openBlock = null; openFine = null; renderPresets(); }
   render();
 }));
 
+load();
+syncMode();
 renderPresets();
 render();
 </script>
