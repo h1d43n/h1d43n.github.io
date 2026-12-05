@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GITADORA スキル必要達成率表</title>
+<style>
+  :root{
+    --bg:#070b24; --panel:rgba(18,25,70,.78); --panel2:rgba(255,255,255,.045);
+    --ink:#e9efff; --sub:#9db0e6; --line:rgba(130,165,255,.28);
+    --cyan:#4fd8ff; --mag:#e056ff; --dur:.3s;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{margin:0;color:var(--ink);min-height:100vh;
+    font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;line-height:1.6;
+    background:
+      radial-gradient(1px 1px at 12% 18%,#fff 60%,transparent),
+      radial-gradient(1px 1px at 34% 62%,#cfe 60%,transparent),
+      radial-gradient(1.5px 1.5px at 58% 12%,#fff 60%,transparent),
+      radial-gradient(1px 1px at 77% 44%,#fde 60%,transparent),
+      radial-gradient(1.5px 1.5px at 90% 80%,#fff 60%,transparent),
+      radial-gradient(1px 1px at 20% 88%,#fff 60%,transparent),
+      radial-gradient(ellipse 80% 50% at 15% -5%,rgba(120,60,230,.55),transparent 70%),
+      radial-gradient(ellipse 70% 45% at 95% 10%,rgba(20,150,220,.45),transparent 70%),
+      linear-gradient(180deg,#0a1038,#070b24 60%);
+    background-attachment:fixed}
+  header{padding:22px 16px 6px;max-width:960px;margin:0 auto}
+  h1{margin:0;font-size:1.4rem;letter-spacing:.04em;
+    background:linear-gradient(90deg,var(--cyan),#9a8cff 55%,var(--mag));-webkit-background-clip:text;background-clip:text;color:transparent}
+  header p{margin:4px 0 0;color:var(--sub);font-size:.9rem}
+  main{max-width:960px;margin:0 auto;padding:12px 16px 48px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px;
+    backdrop-filter:blur(6px);box-shadow:0 0 0 1px rgba(79,216,255,.05),0 8px 24px rgba(0,0,20,.35)}
+  .row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end}
+  .field{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--sub)}
+  input[type=number]{font:inherit;color:var(--ink);background:rgba(0,0,30,.45);border:1px solid var(--line);
+    border-radius:4px;padding:7px 9px;width:8.5rem;font-variant-numeric:tabular-nums}
+  :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+  .seg button{border:0;background:rgba(0,0,30,.45);color:var(--ink);padding:7px 12px;font:inherit;cursor:pointer}
+  .seg button[aria-pressed=true]{background:linear-gradient(90deg,#1b8fc4,#7a4de0);color:#fff}
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .presets button{font:inherit;font-size:.88rem;cursor:pointer;border:1px solid var(--line);background:rgba(0,0,30,.4);color:var(--ink);
+    padding:5px 11px 5px 7px;border-radius:999px;display:inline-flex;align-items:center;gap:7px}
+  .presets button[aria-pressed=true]{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(79,216,255,.45)}
+  .presets .dot{width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,255,255,.4);flex:none}
+  .presets small{color:var(--sub);font-variant-numeric:tabular-nums}
+  #summary b{font-variant-numeric:tabular-nums;color:#fff}
+  #summary small{display:block;color:var(--sub);margin-top:2px}
+
+  /* ---- accordion ---- */
+  .acc{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur) ease}
+  .acc.open{grid-template-rows:1fr}
+  .acc>.in{overflow:hidden;min-height:0;visibility:hidden;transition:visibility 0s var(--dur)}
+  .acc.open>.in{visibility:visible;transition-delay:0s}
+  @media (prefers-reduced-motion: reduce){ .acc,.acc>.in,.chev{transition:none!important} }
+
+  .block{margin-bottom:8px}
+  .bh{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;cursor:pointer;
+    padding:10px 14px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);position:relative}
+  .bh::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:2px;background:linear-gradient(var(--cyan),var(--mag))}
+  .bh:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .bh[aria-expanded=true]{border-color:var(--cyan);box-shadow:0 0 14px rgba(79,216,255,.25)}
+  .bl{font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em;flex:1}
+  .bp{font-variant-numeric:tabular-nums;font-weight:700;font-size:.92rem;color:#1b2430;padding:3px 12px;border-radius:999px;white-space:nowrap}
+  .chev{width:10px;height:10px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg);transition:transform var(--dur);margin:0 4px 3px 2px;flex:none}
+  [aria-expanded=true]>.chev{transform:rotate(225deg);margin-bottom:-3px}
+  .pad{padding:10px 4px 4px}
+
+  .list{display:flex;flex-direction:column}
+  .list>.c{margin-bottom:5px}
+  .c{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;
+    border-radius:6px;padding:9px 38px 9px 14px;color:#1b2430;font-variant-numeric:tabular-nums;position:relative}
+  button.c{cursor:pointer}
+  button.c:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+  button.c::after{content:"";position:absolute;right:16px;top:50%;width:7px;height:7px;margin-top:-6px;
+    border-right:2px solid rgba(27,36,48,.65);border-bottom:2px solid rgba(27,36,48,.65);transform:rotate(45deg);transition:transform var(--dur)}
+  button.c[aria-expanded=true]::after{transform:rotate(225deg);margin-top:-2px}
+  button.c[aria-expanded=true]{box-shadow:0 0 0 2px #fff,0 0 12px rgba(255,255,255,.5)}
+  .c.off{background:rgba(255,255,255,.05);color:var(--sub)}
+  .c .lv{flex:1;font-size:1.05rem;font-weight:600;letter-spacing:.02em}
+  .c .pv{display:flex;align-items:center;gap:8px;white-space:nowrap}
+  .c .pv b{font-size:1.1rem;min-width:4.2em;text-align:right}
+  .c .pv small{font-size:.7rem;opacity:.7;margin-left:-6px}
+  .c.max .pv b{text-decoration:underline}
+
+  /* ランクマーク */
+  .rk{display:inline-block;font-style:normal;font-weight:800;font-size:.66rem;line-height:1;padding:3px 4px;border-radius:3px;min-width:1.8em;text-align:center;letter-spacing:0;flex:none}
+  .rk-SS{background:linear-gradient(#ffe685,#d9a21b);color:#4a3200}
+  .rk-S{background:#f3e6b3;color:#5a4a10}
+  .rk-A{background:#d93a4e;color:#fff}
+  .rk-B{background:#f28c28;color:#2b1400}
+  .rk-C{background:#35b873;color:#04210f}
+
+  /* 0.01刻み */
+  .fp{position:relative;margin:0 0 5px 20px;padding:0 0 0 10px;border-radius:8px;border-left:3px solid var(--cyan)}
+  .fp .cap{font-size:.74rem;color:var(--sub);margin:0 0 4px 2px}
+  .fp .c{cursor:default}
+
+  .legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:.8rem;color:var(--sub);margin-top:12px}
+  .legend i.bar{display:block;height:10px;flex:0 0 120px;border-radius:5px;background:linear-gradient(90deg,hsl(175 65% 84%),hsl(60 65% 84%),hsl(335 65% 84%))}
+  .legend span.r{display:inline-flex;align-items:center;gap:4px}
+  .note{color:var(--sub);font-size:.8rem;margin:0 0 6px}
+  .none{padding:18px;color:var(--sub)}
+</style>
+</head>
+<body>
+<header>
+  <h1>GITADORA スキル必要達成率表</h1>
+  <p>目標のスキルを超えるために、譜面レベルごとに必要な達成率を表示します。</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="目標設定">
+    <div class="row">
+      <div class="field">
+        目標の種類
+        <div class="seg" role="group" aria-label="目標の種類">
+          <button type="button" id="m-avg" aria-pressed="true">1曲あたり</button>
+          <button type="button" id="m-total" aria-pressed="false">総スキル（50曲）</button>
+        </div>
+      </div>
+      <label class="field">目標スキル
+        <input type="number" id="target" step="0.01" min="0" value="120">
+      </label>
+      <label class="field">最大レベル
+        <input type="number" id="maxlv" step="0.01" min="1" max="9.99" value="9.99">
+      </label>
+      <label class="field">0.01刻みが現れるレベル
+        <input type="number" id="thr" step="0.05" min="1" max="10" value="9.50">
+      </label>
+    </div>
+    <div class="presets" id="presets" role="group" aria-label="ネームカラー"></div>
+  </section>
+
+  <section class="panel">
+    <div id="summary"></div>
+  </section>
+
+  <section class="panel">
+    <div id="out"></div>
+    <div class="legend">
+      <span>低い</span><i class="bar"></i><span>高い（必要達成率）</span>
+      <span class="r"><i class="rk rk-SS">SS</i>95%〜</span>
+      <span class="r"><i class="rk rk-S">S</i>80%〜</span>
+      <span class="r"><i class="rk rk-A">A</i>73%〜</span>
+      <span class="r"><i class="rk rk-B">B</i>63%〜</span>
+      <span class="r"><i class="rk rk-C">C</i>〜62.99%</span>
+    </div>
+  </section>
+
+  <p class="note">
+    計算式: 曲スキル = 譜面レベル × 20 × 達成率。必要達成率は小数第2位まで切り上げて表示しています。
+    レベル × 20 が目標に届かない譜面は表示されません。
+  </p>
+  <p class="note">
+    譜面レベルは基本 0.05 刻みですが、9.5x 以降では 9.51・9.76・9.92・9.97・9.99 などの 0.01 刻みの値が存在します。
+    9.50 未満で 0.01 刻みの譜面は確認できていません。「0.01刻みが現れるレベル」で変更できます。
+  </p>
+</main>
+
+<script>
+/* ネームカラー（総スキルのしきい値）。1曲平均 = 総スキル ÷ 50。 */
+const PRESETS = [
+  { name: "橙",       total: 1000, bg: "#f59e0b" },
+  { name: "橙グラ",   total: 1500, bg: "linear-gradient(90deg,#f59e0b,#fde68a)" },
+  { name: "黄",       total: 2000, bg: "#eab308" },
+  { name: "黄グラ",   total: 2500, bg: "linear-gradient(90deg,#eab308,#fef9c3)" },
+  { name: "緑",       total: 3000, bg: "#22a55b" },
+  { name: "緑グラ",   total: 3500, bg: "linear-gradient(90deg,#22a55b,#bbf7d0)" },
+  { name: "青",       total: 4000, bg: "#2f6fdb" },
+  { name: "青グラ",   total: 4500, bg: "linear-gradient(90deg,#2f6fdb,#bfdbfe)" },
+  { name: "紫",       total: 5000, bg: "#8b4fd6" },
+  { name: "紫グラ",   total: 5500, bg: "linear-gradient(90deg,#8b4fd6,#e9d5ff)" },
+  { name: "赤",       total: 6000, bg: "#d62839" },
+  { name: "赤グラ",   total: 6500, bg: "linear-gradient(90deg,#d62839,#fecaca)" },
+  { name: "銅",       total: 7000, bg: "#b4713a" },
+  { name: "銀",       total: 7500, bg: "#9aa5b1" },
+  { name: "金",       total: 8000, bg: "#d4a017" },
+  { name: "虹",       total: 8500, bg: "linear-gradient(90deg,#ef4444,#f59e0b,#facc15,#22c55e,#38bdf8,#8b5cf6)" },
+];
+const SONGS = 50; // HOT 25 + OTHER 25
+const $ = id => document.getElementById(id);
+let mode = "avg";
+let openBlock = null;   // 開いている 0.50 ブロックの開始レベル(×100)
+let openFine = null;    // 開いている 0.05 セルのレベル(×100)
+
+const fmtLv = L => (L/100).toFixed(2);
+const fmtNum = A => (A/100).toFixed(2);
+const fmtPc = A => fmtNum(A) + "%";
+const fmtSkill = v => (+v.toFixed(2)).toString();
+
+/* 達成率(0.01%単位) → ランク */
+function rank(A){
+  if (A >= 9500) return "SS";
+  if (A >= 8000) return "S";
+  if (A >= 7300) return "A";
+  if (A >= 6300) return "B";
+  return "C";
+}
+const rk = A => { const r = rank(A); return `<i class="rk rk-${r}" title="${r}ランク">${r}</i>`; };
+
+function perSongTarget(){
+  const v = parseFloat($("target").value);
+  if (!isFinite(v) || v <= 0) return null;
+  return mode === "avg" ? v : v / SONGS;
+}
+
+/* 整数演算: skill = L/100 * 20 * A/10000 = L*A/50000 */
+function neededA(L, Th){ return Math.floor((Th * 500 + L - 1) / L); }
+
+function color(A, lo, hi){
+  const t = hi === lo ? 1 : Math.max(0, Math.min(1, (A - lo) / (hi - lo)));
+  const h = t <= .5 ? 175 - 115 * (t * 2) : 60 - 85 * ((t - .5) * 2);
+  return `hsl(${((h % 360) + 360) % 360} 65% 84%)`;
+}
+
+function render(){
+  const out = $("out"), sum = $("summary");
+  const tgt = perSongTarget();
+  if (tgt === null){ sum.textContent = ""; out.innerHTML = '<div class="none">目標スキルを入力してください。</div>'; return; }
+
+  const Th = Math.round(tgt * 100);
+  const fineL = Math.round(parseFloat($("thr").value || "9.5") * 100);
+  const maxL = Math.min(999, Math.round(parseFloat($("maxlv").value || "9.99") * 100));
+  const minL = Math.max(100, Math.ceil(Th / 20));
+
+  const totalShown = mode === "total" ? parseFloat($("target").value) : tgt * SONGS;
+  const hit = PRESETS.find(p => Math.abs(p.total - totalShown) < 0.005);
+  sum.innerHTML = mode === "avg"
+    ? `1曲あたり <b>${fmtSkill(tgt)}</b> 以上（総スキル換算 <b>${fmtSkill(tgt*SONGS)}</b>）`
+    : `総スキル <b>${fmtSkill(totalShown)}</b> 以上（1曲平均 <b>${fmtSkill(tgt)}</b>）`;
+  if (hit) sum.innerHTML += `　<b>${hit.name}</b>`;
+
+  if (minL > maxL){
+    sum.innerHTML += `<small>この目標は最大レベル ${fmtLv(maxL)} でも到達できません。</small>`;
+    out.innerHTML = '<div class="none">表示できる譜面レベルがありません。</div>'; return;
+  }
+  sum.innerHTML += `<small>${fmtLv(minL)} 以上の譜面でのみ到達可能（${fmtLv(minL)} は達成率 ${fmtPc(neededA(minL, Th))}）</small>`;
+
+  const lo = neededA(maxL, Th), hi = neededA(minL, Th);
+  const col = A => color(A, lo, hi);
+
+  /* 0.05 セルの一覧（0.01 領域は L+4 までのどれかが届けば表示） */
+  const blocks = new Map();
+  for (let L = Math.max(100, 5 * Math.floor(minL / 5)); L <= maxL; L += 5){
+    const reach = L >= minL;
+    const fine = L >= fineL && L + 1 <= maxL && Math.min(L + 4, maxL) >= minL;
+    if (!reach && !fine) continue;
+    const B = 50 * Math.floor(L / 50);
+    if (!blocks.has(B)) blocks.set(B, []);
+    blocks.get(B).push({ L, reach, fine });
+  }
+  if (!blocks.size){ out.innerHTML = '<div class="none">表示できる譜面レベルがありません。</div>'; return; }
+
+  let html = "";
+  for (const [B, cells] of blocks){
+    // ブロック見出し: 到達可能な最小/最大レベルと必要達成率の範囲
+    const first = cells[0], last = cells[cells.length - 1];
+    const lvLow = first.reach ? first.L : Math.max(first.L, minL);
+    const lvHigh = last.fine ? Math.min(last.L + 4, maxL) : last.L;
+    const aHard = neededA(lvLow, Th), aEasy = neededA(lvHigh, Th);
+    const rng = aHard === aEasy ? fmtPc(aHard) : `${fmtPc(aEasy)} 〜 ${fmtPc(aHard)}`;
+    const label = `${fmtLv(B)}〜${fmtLv(Math.min(B + 49, maxL))}`;
+
+    html += `<div class="block" data-b="${B}">`
+      + `<button type="button" class="bh" aria-expanded="false" aria-controls="p-${B}">`
+      + `<span class="bl">${label}</span>`
+      + `<span class="bp" style="background:linear-gradient(90deg,${col(aEasy)},${col(aHard)})">${rng}</span>`
+      + `<span class="chev" aria-hidden="true"></span></button>`
+      + `<div class="acc" id="p-${B}"><div class="in"><div class="pad">`;
+
+    // 縦一列のセル（0.01刻みはそのセルの直下に開く）
+    html += '<div class="list">';
+    for (const c of cells){
+      const L = c.L;
+      let cls = "c", style = "", inner;
+      if (c.reach){
+        const A = neededA(L, Th);
+        if (A >= 10000) cls += " max";
+        style = `background:${col(A)}`;
+        inner = `<span class="lv">${fmtLv(L)}</span><span class="pv">${rk(A)}<b>${fmtNum(A)}</b><small>%</small></span>`;
+      } else {
+        cls += " off";
+        inner = `<span class="lv">${fmtLv(L)}</span><span class="pv"><b>―</b></span>`;
+      }
+      html += c.fine
+        ? `<button type="button" class="${cls}" style="${style}" data-f="${L}" aria-expanded="false" aria-controls="f-${L}">${inner}</button>`
+        : `<div class="${cls}" style="${style}">${inner}</div>`;
+
+      if (c.fine){
+        let chips = "";
+        for (let lv = L + 1; lv <= Math.min(L + 4, maxL); lv++){
+          if (lv < minL) continue;
+          const A = neededA(lv, Th);
+          chips += `<div class="c${A >= 10000 ? " max" : ""}" style="background:${col(A)}">`
+                 + `<span class="lv">${fmtLv(lv)}</span><span class="pv">${rk(A)}<b>${fmtNum(A)}</b><small>%</small></span></div>`;
+        }
+        html += `<div class="acc fine" id="f-${L}"><div class="in"><div class="fp">`
+              + `<p class="cap">${fmtLv(L + 1)}〜${fmtLv(Math.min(L + 4, maxL))}（0.01刻み）</p><div class="list">${chips}</div></div></div></div>`;
+      }
+    }
+    html += "</div>";
+    html += "</div></div></div></div>";
+  }
+  out.innerHTML = html;
+  applyState();
+}
+
+/* 開閉状態を DOM に反映（クラスだけ切り替えるので高さがアニメーションする） */
+function applyState(){
+  document.querySelectorAll(".block").forEach(bl => {
+    const B = +bl.dataset.b, isOpen = B === openBlock;
+    bl.querySelector(".bh").setAttribute("aria-expanded", String(isOpen));
+    bl.querySelector(":scope > .acc").classList.toggle("open", isOpen);
+    bl.querySelectorAll("button[data-f]").forEach(btn => {
+      const on = isOpen && +btn.dataset.f === openFine;
+      btn.setAttribute("aria-expanded", String(on));
+      const p = document.getElementById("f-" + btn.dataset.f);
+      if (p) p.classList.toggle("open", on);
+    });
+  });
+}
+
+$("out").addEventListener("click", e => {
+  const fb = e.target.closest("button[data-f]");
+  if (fb){
+    const L = +fb.dataset.f;
+    openFine = openFine === L ? null : L;
+    applyState(); return;
+  }
+  const bh = e.target.closest(".bh");
+  if (bh){
+    const B = +bh.parentElement.dataset.b;
+    openBlock = openBlock === B ? null : B;
+    openFine = null;
+    applyState();
+  }
+});
+
+/* プリセット */
+function renderPresets(){
+  const box = $("presets");
+  const tgt = perSongTarget();
+  const cur = tgt === null ? null : (mode === "total" ? parseFloat($("target").value) : tgt * SONGS);
+  box.innerHTML = "";
+  PRESETS.forEach(p => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(cur !== null && Math.abs(cur - p.total) < 0.005));
+    b.innerHTML = `<span class="dot" style="background:${p.bg}"></span>${p.name}<small>${p.total}</small>`;
+    b.onclick = () => {
+      $("target").value = mode === "avg" ? +(p.total / SONGS).toFixed(2) : p.total;
+      openBlock = null; openFine = null;
+      renderPresets(); render();
+    };
+    box.appendChild(b);
+  });
+}
+function syncMode(){
+  $("m-avg").setAttribute("aria-pressed", String(mode === "avg"));
+  $("m-total").setAttribute("aria-pressed", String(mode === "total"));
+}
+function switchMode(next){
+  if (mode === next) return;
+  const v = parseFloat($("target").value);
+  if (isFinite(v)) $("target").value = +(next === "total" ? v * SONGS : v / SONGS).toFixed(2);
+  mode = next; syncMode(); renderPresets(); render();
+}
+$("m-avg").onclick = () => switchMode("avg");
+$("m-total").onclick = () => switchMode("total");
+["target","maxlv","thr"].forEach(id => $(id).addEventListener("input", () => {
+  if (id === "target"){ openBlock = null; openFine = null; renderPresets(); }
+  render();
+}));
+
+renderPresets();
+render();
+</script>
+</body>
+</html>
